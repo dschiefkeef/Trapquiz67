@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>TRAP QUIZ — PLAYER</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  --bg: #080808;
+  --gold: #d4a843;
+  --green: #00ff88;
+  --red: #ff2d55;
+  --white: #f0ece4;
+  --dim: rgba(240,236,228,0.4);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: 'Space Mono', monospace;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  overflow: hidden;
+  position: relative;
+  touch-action: manipulation;
+}
+
+.screen { display:none; width:100vw; min-height:100vh; position:absolute; inset:0; flex-direction:column; }
+.screen.active { display:flex; }
+
+/* ===== JOIN SCREEN ===== */
+#join-screen {
+  align-items:center;
+  justify-content:center;
+  padding:2rem;
+  text-align:center;
+  background: radial-gradient(ellipse at 50% 0%, rgba(212,168,67,0.12) 0%, transparent 60%);
+}
+
+.join-logo {
+  font-family:'Bebas Neue',cursive;
+  font-size:5rem;
+  line-height:0.9;
+  background: linear-gradient(135deg, var(--gold), var(--red));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:0.5rem;
+}
+
+.join-sub {
+  font-size:0.6rem;
+  letter-spacing:0.4em;
+  text-transform:uppercase;
+  color:var(--dim);
+  margin-bottom:3rem;
+}
+
+.join-form {
+  width:100%;
+  max-width:340px;
+  display:flex;
+  flex-direction:column;
+  gap:1rem;
+}
+
+.join-input {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--white);
+  font-family:'Space Mono',monospace;
+  font-size:1rem;
+  padding:1rem 1.2rem;
+  outline:none;
+  width:100%;
+  border-radius:0;
+  -webkit-appearance:none;
+  transition: border-color 0.2s;
+}
+.join-input:focus { border-color:var(--gold); }
+.join-input::placeholder { color:rgba(255,255,255,0.2); }
+
+.join-btn {
+  background: var(--gold);
+  color:#000;
+  border:none;
+  font-family:'Bebas Neue',cursive;
+  font-size:1.8rem;
+  padding:0.9rem;
+  cursor:pointer;
+  letter-spacing:0.1em;
+  width:100%;
+  transition: all 0.2s;
+}
+.join-btn:active { transform:scale(0.97); }
+
+/* ===== LOBBY WAIT ===== */
+#lobby-wait {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2rem;
+}
+
+.wait-name {
+  font-family:'Bebas Neue',cursive;
+  font-size:3rem;
+  color:var(--green);
+  margin-bottom:0.5rem;
+}
+
+.wait-msg {
+  font-size:0.65rem;
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+
+.wait-dots span {
+  animation: dot-pulse 1.4s ease infinite;
+  display:inline-block;
+}
+.wait-dots span:nth-child(2) { animation-delay:0.2s; }
+.wait-dots span:nth-child(3) { animation-delay:0.4s; }
+
+@keyframes dot-pulse {
+  0%,80%,100% { opacity:0.2; transform:translateY(0); }
+  40% { opacity:1; transform:translateY(-4px); }
+}
+
+/* ===== QUESTION SCREEN ===== */
+#q-screen {
+  padding:1.5rem 1.5rem 2rem;
+  justify-content:space-between;
+}
+
+.q-top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:1.5rem;
+}
+
+.q-num-badge {
+  font-size:0.6rem;
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+
+.legendary-pill {
+  background: linear-gradient(135deg, var(--gold), var(--red));
+  color:#000;
+  font-family:'Bebas Neue',cursive;
+  font-size:0.8rem;
+  padding:0.2rem 0.8rem;
+  letter-spacing:0.15em;
+  display:none;
+}
+.legendary-pill.show { display:block; animation: pulse 0.5s ease infinite alternate; }
+
+@keyframes pulse { from{opacity:0.8} to{opacity:1} }
+
+.timer-bar-wrap {
+  height:4px;
+  background: rgba(255,255,255,0.08);
+  margin-bottom:1.5rem;
+  position:relative;
+}
+.timer-bar-fill {
+  height:100%;
+  background: var(--gold);
+  transition: width 1s linear;
+}
+
+.q-text {
+  font-family:'Bebas Neue',cursive;
+  font-size:clamp(1.4rem, 5vw, 2rem);
+  line-height:1.2;
+  margin-bottom:2rem;
+  flex:1;
+}
+
+.answers-list {
+  display:flex;
+  flex-direction:column;
+  gap:0.75rem;
+}
+
+.ans-btn {
+  padding:1.2rem 1.5rem;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: var(--white);
+  font-family:'Space Mono',monospace;
+  font-size:0.85rem;
+  text-align:left;
+  cursor:pointer;
+  transition: all 0.15s;
+  display:flex;
+  align-items:center;
+  gap:0.75rem;
+  -webkit-appearance:none;
+  border-radius:0;
+  width:100%;
+  line-height:1.4;
+}
+
+.ans-btn:active:not(:disabled) { transform:scale(0.98); background:rgba(255,255,255,0.1); }
+
+.ans-letter-badge {
+  font-family:'Bebas Neue',cursive;
+  font-size:1.2rem;
+  opacity:0.4;
+  flex-shrink:0;
+}
+
+.ans-btn.selected {
+  background: rgba(212,168,67,0.12);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.ans-btn.selected .ans-letter-badge { opacity:1; color:var(--gold); }
+
+.ans-btn.correct {
+  background: rgba(0,255,136,0.12);
+  border-color: var(--green);
+  color: var(--green);
+}
+.ans-btn.wrong {
+  background: rgba(255,45,85,0.08);
+  border-color: rgba(255,45,85,0.3);
+  opacity:0.5;
+}
+
+.ans-btn:disabled { cursor:not-allowed; }
+
+/* ===== WAIT REVEAL ===== */
+#wait-reveal {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2rem;
+}
+
+.wr-icon {
+  font-size:4rem;
+  margin-bottom:1rem;
+  animation: spin 2s linear infinite;
+}
+@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+.wr-msg {
+  font-family:'Bebas Neue',cursive;
+  font-size:2rem;
+  margin-bottom:0.5rem;
+}
+
+.wr-sub {
+  font-size:0.65rem;
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+
+/* ===== RESULT SCREEN ===== */
+#result-screen {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2rem;
+}
+
+.result-icon {
+  font-size:5rem;
+  margin-bottom:1rem;
+  animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes popIn {
+  from{transform:scale(0); opacity:0}
+  to{transform:scale(1); opacity:1}
+}
+
+.result-label {
+  font-size:0.6rem;
+  letter-spacing:0.4em;
+  text-transform:uppercase;
+  margin-bottom:0.5rem;
+}
+
+.result-answer {
+  font-family:'Bebas Neue',cursive;
+  font-size:2rem;
+  margin-bottom:1.5rem;
+  padding:0 1rem;
+}
+
+.result-fact {
+  font-size:0.72rem;
+  line-height:1.8;
+  color:var(--dim);
+  border-left:2px solid rgba(255,255,255,0.15);
+  padding:1rem 1.2rem;
+  text-align:left;
+  margin:0 auto;
+  max-width:340px;
+}
+
+.result-pts {
+  font-family:'Bebas Neue',cursive;
+  font-size:3rem;
+  margin-top:1.5rem;
+}
+
+.result-total {
+  font-size:0.6rem;
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+  color:var(--dim);
+}
+
+/* ===== FINAL RESULTS ===== */
+#final-screen {
+  padding:2rem;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  background: radial-gradient(ellipse at 50% 100%, rgba(212,168,67,0.1) 0%, transparent 60%);
+}
+
+.final-title {
+  font-family:'Bebas Neue',cursive;
+  font-size:3.5rem;
+  line-height:1;
+  margin-bottom:0.5rem;
+}
+
+.final-rank {
+  font-family:'Bebas Neue',cursive;
+  font-size:6rem;
+  line-height:1;
+  color:var(--gold);
+  animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+.final-name {
+  font-size:0.65rem;
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+  color:var(--dim);
+  margin-bottom:1rem;
+}
+
+.final-score {
+  font-family:'Bebas Neue',cursive;
+  font-size:2.5rem;
+  color:var(--green);
+}
+
+.final-ranking-list {
+  margin-top:2rem;
+  width:100%;
+  max-width:340px;
+  text-align:left;
+}
+
+.final-row {
+  display:flex;
+  align-items:center;
+  gap:1rem;
+  padding:0.6rem 0;
+  border-bottom:1px solid rgba(255,255,255,0.05);
+  font-size:0.8rem;
+}
+.final-row.me {
+  color:var(--gold);
+}
+.final-row-pos { font-family:'Bebas Neue',cursive; font-size:1.2rem; width:1.5rem; }
+.final-row-name { flex:1; }
+.final-row-score { font-family:'Bebas Neue',cursive; }
+
+/* FLASH */
+.flash {
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  opacity:0;
+  z-index:9000;
+  transition:opacity 0.05s;
+}
+.flash.on { opacity:1; }
+
+/* LEGENDARY SPLASH */
+.legend-splash {
+  position:fixed;
+  inset:0;
+  background: rgba(0,0,0,0.92);
+  z-index:800;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  text-align:center;
+}
+.legend-splash.show { display:flex; animation:fadeIn 0.3s; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+.leg-title {
+  font-family:'Bebas Neue',cursive;
+  font-size:4rem;
+  background:linear-gradient(135deg, var(--gold), var(--red));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.leg-pts {
+  font-size:0.7rem;
+  letter-spacing:0.4em;
+  text-transform:uppercase;
+  color:var(--dim);
+  margin-top:0.5rem;
+}
+</style>
+</head>
+<body>
+
+<div class="flash" id="flash"></div>
+
+<div class="legend-splash" id="legend-splash">
+  <div class="leg-title">⚡ LEGENDARY<br>ROUND ⚡</div>
+  <div class="leg-pts">Double Points · Last Two Questions</div>
+</div>
+
+<!-- JOIN -->
+<div class="screen active" id="join-screen">
+  <div class="join-logo">TRAP<br>QUIZ</div>
+  <div class="join-sub">A$AP · Keef · Carti</div>
+  <div class="join-form">
+    <input class="join-input" id="inp-room" type="text" placeholder="Room Code (e.g. TRAP1)" maxlength="6" autocomplete="off" spellcheck="false">
+    <input class="join-input" id="inp-name" type="text" placeholder="Your name" maxlength="16" autocomplete="off">
+    <button class="join-btn" onclick="joinGame()">JOIN →</button>
+  </div>
+</div>
+
+<!-- LOBBY WAIT -->
+<div class="screen" id="lobby-wait">
+  <div class="wait-name" id="wait-name">—</div>
+  <div class="wait-msg">You're in! Waiting for host to start</div>
+  <div class="wait-dots">
+    <span>●</span><span>●</span><span>●</span>
+  </div>
+</div>
+
+<!-- QUESTION -->
+<div class="screen" id="q-screen">
+  <div>
+    <div class="q-top">
+      <div class="q-num-badge" id="q-num-badge">Q1 / 10</div>
+      <div class="legendary-pill" id="leg-pill">⚡ ×2 LEGENDARY</div>
+    </div>
+    <div class="timer-bar-wrap">
+      <div class="timer-bar-fill" id="timer-bar"></div>
+    </div>
+    <div class="q-text" id="q-text">Loading...</div>
+  </div>
+  <div class="answers-list" id="answers-list"></div>
+</div>
+
+<!-- WAIT FOR REVEAL -->
+<div class="screen" id="wait-reveal">
+  <div class="wr-icon">⏳</div>
+  <div class="wr-msg" id="wr-msg">Answer locked in!</div>
+  <div class="wr-sub">Waiting for reveal...</div>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="result-screen">
+  <div class="result-icon" id="result-icon">✅</div>
+  <div class="result-label" id="result-label">Correct Answer</div>
+  <div class="result-answer" id="result-answer">—</div>
+  <div class="result-fact" id="result-fact">—</div>
+  <div class="result-pts" id="result-pts" style="color:var(--green)">+0</div>
+  <div class="result-total">Total: <span id="result-total">0</span> pts</div>
+</div>
+
+<!-- FINAL -->
+<div class="screen" id="final-screen">
+  <div class="final-title">Game<br>Over</div>
+  <div class="final-rank" id="final-rank">#1</div>
+  <div class="final-name" id="final-name">—</div>
+  <div class="final-score" id="final-score">0 pts</div>
+  <div class="final-ranking-list" id="final-ranking-list"></div>
+</div>
+
+<script>
+// Firebase config hardcoded
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAK2UNfOHUyl7YrYE0hI9slRZdlnpPQ96s",
+  authDomain: "trap-quiz-67.firebaseapp.com",
+  projectId: "trap-quiz-67",
+  storageBucket: "trap-quiz-67.firebasestorage.app",
+  messagingSenderId: "1039849877202",
+  appId: "1:1039849877202:web:19d12db33ae928ab3a870b",
+  databaseURL: "https://trap-quiz-67-default-rtdb.firebaseio.com"
+};
+
+let db, gameRef, playerId, playerName, roomId;
+let myScore = 0;
+let currentQIndex = -1;
+let answered = false;
+let myChoice = null;
+let timerInterval = null;
+
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function getAudio() { if(!audioCtx) audioCtx = new AudioCtx(); return audioCtx; }
+
+// ===================== JOIN =====================
+function joinGame() {
+  roomId = document.getElementById("inp-room").value.trim().toUpperCase();
+  playerName = document.getElementById("inp-name").value.trim();
+  if (!roomId || !playerName) { alert("Fill in both fields!"); return; }
+  initFirebase(FIREBASE_CONFIG);
+}
+
+function initFirebase(config) {
+  try {
+    const app = firebase.initializeApp(config, 'player-' + Date.now());
+    db = firebase.database(app);
+  } catch(e) {
+    // Already initialized — reuse
+    db = firebase.database();
+  }
+
+  gameRef = db.ref('rooms/' + roomId);
+
+  playerId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
+
+  gameRef.child('players/' + playerId).set({
+    name: playerName,
+    score: 0,
+    joined: Date.now()
+  }).then(() => {
+    document.getElementById('wait-name').textContent = playerName;
+    showScreen('lobby-wait');
+    listenToGame();
+  }).catch(e => alert('Could not join room: ' + e.message));
+}
+
+// ===================== LISTEN =====================
+function listenToGame() {
+  gameRef.on('value', snap => {
+    const data = snap.val();
+    if (!data) return;
+
+    const status = data.status;
+
+    if (status === 'lobby') {
+      showScreen('lobby-wait');
+    }
+
+    else if (status === 'question') {
+      const qIdx = data.currentQ;
+      if (qIdx !== currentQIndex) {
+        currentQIndex = qIdx;
+        answered = false;
+        myChoice = null;
+        renderQuestion(data);
+      }
+    }
+
+    else if (status === 'revealed') {
+      clearInterval(timerInterval);
+      showReveal(data);
+    }
+
+    else if (status === 'results') {
+      showFinal(data);
+    }
+  });
+}
+
+// ===================== QUESTION =====================
+const QUESTIONS = [
+  { q:"What year did A$AP Rocky release 'LiveLoveA$AP'?", options:["2009","2010","2011","2012"], correct:2, fact:"2011 — free on the internet, spread through Tumblr and blogs. No label, no budget.", legendary:false },
+  { q:"Chief Keef uploaded 'I Don't Like' while under what restriction?", options:["Probation curfew","House arrest","School suspension","Juvie release"], correct:1, fact:"House arrest. 16 years old. From his mom's house. Kanye cosigned it within months.", legendary:false },
+  { q:"Which luxury fashion house did A$AP Rocky collaborate with?", options:["Gucci","Prada","Dior","Balenciaga"], correct:2, fact:"Dior. Rocky opened a lane that barely existed for rappers: real high-fashion creative involvement.", legendary:false },
+  { q:"What platform was KEY to Chief Keef going viral in 2012?", options:["Twitter","Instagram","SoundCloud","Facebook + WorldStar"], correct:3, fact:"Facebook and WorldStarHipHop. Before Spotify. Pure viral energy through shares and comments.", legendary:false },
+  { q:"Playboi Carti grew up in the orbit of which rap collective?", options:["YSL","A$AP Mob","Odd Future","Waka Squad"], correct:1, fact:"A$AP Mob — specifically close to Rocky. Fashion-as-identity philosophy absorbed early.", legendary:false },
+  { q:"Which Spanish rapper brought drill/trap to Spain citing Chief Keef?", options:["Bad Bunny","C. Tangana","Kidd Keo","Yung Beef"], correct:2, fact:"Kidd Keo from Alicante directly translated the drill/trap aesthetic to Spain. Pionero.", legendary:false },
+  { q:"The hazy, ethereal 2015-2017 rap era where Carti and Uzi thrived is called?", options:["Mumble Rap","Cloud Rap","Emo Rap","SoundCloud Rap"], correct:1, fact:"Cloud Rap — ethereal production, fashion-forward aesthetics, emotions over complex bars.", legendary:false },
+  { q:"Carti's 'baby voice' on WLR is an example of what artistic choice?", options:["Laziness","Auto-tune abuse","Voice as percussion instrument","Industry plant behavior"], correct:2, fact:"Deliberate. Carti uses his voice like a synth pad — texture and atmosphere, not lyrics.", legendary:false },
+  { q:"⚡ What drill sound sub-genre is Keef credited with inventing from Chicago?", options:["Chicago Soul","Chiraq Drill","Southside Trap","G-Funk Midwest"], correct:1, fact:"Chiraq Drill — dark minor melodies, 808 hi-hats, minimal flows. Born on Chicago's South Side.", legendary:true },
+  { q:"⚡ What is the REAL connection between LiveLoveA$AP (2011) and Playboi Carti?", options:["Carti produced two tracks","Carti was in A$AP's circle early on","Rocky sampled Carti's SoundCloud","They met at a Kanye show in 2013"], correct:1, fact:"Carti was part of the A$AP orbit early on — absorbed Rocky's fashion philosophy, Keef's energy, synthesized them into something entirely his own.", legendary:true }
+];
+
+function renderQuestion(data) {
+  const qIdx = data.currentQ;
+  const q = QUESTIONS[qIdx];
+  if (!q) return;
+
+  const isLegendary = q.legendary;
+
+  if (isLegendary) {
+    const splash = document.getElementById('legend-splash');
+    splash.classList.add('show');
+    playLegendaryTone();
+    setTimeout(() => { splash.classList.remove('show'); }, 2500);
+  }
+
+  showScreen('q-screen');
+
+  document.getElementById('q-num-badge').textContent = `Q${qIdx+1} / ${QUESTIONS.length}`;
+  document.getElementById('leg-pill').classList.toggle('show', isLegendary);
+  document.getElementById('q-text').textContent = q.q;
+
+  const seconds = isLegendary ? 15 : 10;
+  startTimerBar(seconds);
+
+  const letters = ['A','B','C','D'];
+  document.getElementById('answers-list').innerHTML = q.options.map((opt, i) =>
+    `<button class="ans-btn" id="abtn-${i}" onclick="selectAnswer(${i}, ${qIdx})">
+      <span class="ans-letter-badge">${letters[i]}</span>
+      ${opt}
+    </button>`
+  ).join('');
+}
+
+function startTimerBar(seconds) {
+  clearInterval(timerInterval);
+  const bar = document.getElementById('timer-bar');
+  bar.style.transition = 'none';
+  bar.style.width = '100%';
+  bar.style.background = 'var(--gold)';
+
+  setTimeout(() => {
+    bar.style.transition = `width ${seconds}s linear`;
+    bar.style.width = '0%';
+  }, 50);
+
+  let t = seconds;
+  timerInterval = setInterval(() => {
+    t--;
+    if (t <= 3) bar.style.background = 'var(--red)';
+    if (t <= 0) { clearInterval(timerInterval); }
+  }, 1000);
+}
+
+function selectAnswer(choice, qIdx) {
+  if (answered) return;
+  answered = true;
+  myChoice = choice;
+
+  // Visual feedback
+  document.querySelectorAll('.ans-btn').forEach((btn, i) => {
+    btn.disabled = true;
+    if (i === choice) btn.classList.add('selected');
+  });
+
+  // Submit to Firebase
+  gameRef.child('answers/' + playerId).set({
+    choice: choice,
+    time: Date.now(),
+    name: playerName
+  });
+
+  // Immediate audio feedback
+  playSelectSound();
+
+  showScreen('wait-reveal');
+  document.getElementById('wr-msg').textContent = 'Answer locked!';
+}
+
+// ===================== REVEAL =====================
+function showReveal(data) {
+  const qIdx = data.currentQ;
+  const q = QUESTIONS[qIdx];
+  const correctIdx = q.correct;
+  const isCorrect = myChoice === correctIdx;
+  const isLegendary = q.legendary;
+  const pts = isCorrect ? (isLegendary ? 2000 : 1000) : 0;
+
+  if (isCorrect) myScore += pts;
+
+  // Flash
+  triggerFlash(isCorrect ? 'rgba(0,255,136,0.25)' : 'rgba(255,45,85,0.2)');
+
+  // Audio
+  if (isCorrect) playCorrectSound(); else playWrongSound();
+
+  document.getElementById('result-icon').textContent = isCorrect ? '✅' : '❌';
+  document.getElementById('result-label').textContent = isCorrect ? 'CORRECT! 🔥' : 'Wrong answer';
+  document.getElementById('result-answer').textContent = q.options[correctIdx];
+  document.getElementById('result-fact').textContent = q.fact;
+  document.getElementById('result-pts').textContent = isCorrect ? `+${pts}` : '+0';
+  document.getElementById('result-pts').style.color = isCorrect ? 'var(--green)' : 'var(--red)';
+  document.getElementById('result-total').textContent = myScore;
+
+  showScreen('result-screen');
+}
+
+// ===================== FINAL =====================
+function showFinal(data) {
+  const scores = data.scores || {};
+  const sorted = Object.values(scores).sort((a,b) => (b.score||0)-(a.score||0));
+  const myRank = sorted.findIndex(p => p.name === playerName) + 1;
+
+  document.getElementById('final-rank').textContent = `#${myRank}`;
+  document.getElementById('final-name').textContent = playerName;
+  document.getElementById('final-score').textContent = `${myScore} pts`;
+
+  const rankEmojis = ['🥇','🥈','🥉'];
+  document.getElementById('final-ranking-list').innerHTML = sorted.slice(0,8).map((p,i) =>
+    `<div class="final-row ${p.name === playerName ? 'me' : ''}">
+      <div class="final-row-pos">${rankEmojis[i] || (i+1)}</div>
+      <div class="final-row-name">${p.name}</div>
+      <div class="final-row-score">${p.score||0}</div>
+    </div>`
+  ).join('');
+
+  showScreen('final-screen');
+  if (myRank === 1) playWinSound();
+}
+
+// ===================== UTILS =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function triggerFlash(color) {
+  const f = document.getElementById('flash');
+  f.style.background = color;
+  f.classList.add('on');
+  setTimeout(() => f.classList.remove('on'), 200);
+}
+
+// ===================== AUDIO =====================
+function playSelectSound() {
+  const ac = getAudio();
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.connect(g); g.connect(ac.destination);
+  o.type = 'sine';
+  o.frequency.value = 440;
+  g.gain.setValueAtTime(0.2, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.15);
+  o.start(); o.stop(ac.currentTime + 0.15);
+}
+
+function playCorrectSound() {
+  // BANG BANG — two punchy low hits
+  const ac = getAudio();
+  [0, 0.2].forEach(d => {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, ac.currentTime + d);
+    o.frequency.exponentialRampToValueAtTime(60, ac.currentTime + d + 0.18);
+    g.gain.setValueAtTime(0.5, ac.currentTime + d);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d + 0.22);
+    o.start(ac.currentTime + d);
+    o.stop(ac.currentTime + d + 0.22);
+  });
+}
+
+function playWrongSound() {
+  // Descending buzzer
+  const ac = getAudio();
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.connect(g); g.connect(ac.destination);
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(300, ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(100, ac.currentTime + 0.4);
+  g.gain.setValueAtTime(0.3, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.4);
+  o.start(); o.stop(ac.currentTime + 0.4);
+}
+
+function playLegendaryTone() {
+  const ac = getAudio();
+  [0, 0.1, 0.2, 0.35, 0.5].forEach((d, i) => {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'sawtooth';
+    o.frequency.value = [220,277,330,440,660][i];
+    g.gain.setValueAtTime(0.12, ac.currentTime + d);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d + 0.4);
+    o.start(ac.currentTime + d);
+    o.stop(ac.currentTime + d + 0.4);
+  });
+}
+
+function playWinSound() {
+  const ac = getAudio();
+  [0, 0.12, 0.25, 0.4, 0.58].forEach((d, i) => {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'triangle';
+    o.frequency.value = [330,392,523,659,784][i];
+    g.gain.setValueAtTime(0.2, ac.currentTime + d);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d + 0.5);
+    o.start(ac.currentTime + d);
+    o.stop(ac.currentTime + d + 0.5);
+  });
+}
+
+// ===================== AUTO-JOIN FROM URL =====================
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const room = params.get('room');
+  const config = params.get('config');
+
+  if (config) {
+    try {
+      const decoded = JSON.parse(atob(config));
+      localStorage.setItem('trapquiz_fb_config', JSON.stringify(decoded));
+    } catch(e) {}
+  }
+
+  if (room) {
+    document.getElementById('inp-room').value = room;
+  }
+});
+</script>
+</body>
+</html>
